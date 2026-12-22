@@ -28,6 +28,17 @@ php artisan serve
 
 Set `SUPPORTDESK_REGISTRATION=false` to disable customer self-registration. If deploying from source, serve only `public/`, set `APP_DEBUG=false`, and set the canonical HTTPS `APP_URL` and `SESSION_SECURE_COOKIE=true` before sending verification mail.
 
+## Agent queue and routing
+
+The workspace owner can open the queue from the home page or visit `/w/acme/tickets`. To add an agent, have them register and verify their email, then grant access to a department from the server.
+
+```sh
+php artisan supportdesk:department acme Billing
+php artisan supportdesk:department acme Billing --agent=agent@example.com
+```
+
+Agents see tickets and counts for their assigned departments. Owners and managers can move tickets and select an active agent from the destination department. If the previous assignee is eligible in the new department, they stay assigned. Otherwise the ticket returns to the unassigned queue.
+
 ## Verify
 
 ```sh
@@ -37,4 +48,4 @@ vendor/bin/pint --test
 
 The portal tests cover registration and verification, cross-customer and cross-workspace isolation, internal message exclusion, valid departments, and duplicate form submissions. The local test suite uses an in-memory SQLite database unless overridden.
 
-The agent queue and routing, public replies and private notes, attachments, ticket transitions, notification retries, canned replies, and response metrics are upcoming milestones. The browser installer and shared-host release archive are also pending.
+Public replies and private notes, attachments, ticket transitions, notification retries, canned replies, and response metrics are upcoming milestones. The browser installer and shared-host release archive are also pending.

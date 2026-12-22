@@ -7,8 +7,10 @@ use App\Http\Requests\RouteTicketRequest;
 use App\Models\Ticket;
 use App\Models\Workspace;
 use App\Support\StaffAccess;
+use App\Support\UploadScanner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -44,6 +46,7 @@ class AgentQueueController extends Controller
         return view('agent.index', [
             'workspace' => $ws,
             'tickets' => $tickets,
+            'canRoute' => $access->canRoute,
             'unassignedCount' => $queue->whereNull('assignee_id')->count(),
             'filters' => $filters,
             'departments' => $access->departments()->orderBy('name')->get(['id', 'name']),
@@ -63,8 +66,12 @@ class AgentQueueController extends Controller
         return view('agent.show', [
             'workspace' => $ws,
             'ticket' => $ticket,
-            'messages' => $ticket->messages()->orderBy('id')->get(['visibility', 'body', 'created_at']),
+            'messages' => $ticket->messages()->orderBy('id')->with('attachments:id,message_id,display_name,scan_state')->get(['id', 'visibility', 'body', 'created_at']),
             'canRoute' => $access->canRoute,
+            'uploads' => app(UploadScanner::class)->available(),
+            'templates' => DB::table('canned_replies')->where('workspace_id', $ws->id)
+                ->where('department_id', $ticket->department_id)->where('enabled', true)
+                ->orderBy('title')->get(['title', 'body']),
             'departments' => $access->canRoute
                 ? $access->departments()->where('active', true)->orderBy('name')->get(['id', 'name'])
                 : [],

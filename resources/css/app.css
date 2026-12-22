@@ -110,3 +110,11 @@ h1 + p, .empty-state h2 + p { margin-top: .6rem; color: var(--muted); }
 @media (max-width: 28rem) {
     .filter-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.composer { margin-top: 1rem; }
+.confirmation { display: flex; align-items: baseline; gap: .55rem; font-size: .875rem; }
+.template-setting { border-bottom: 1px solid var(--border); margin-bottom: .85rem; padding-bottom: .85rem; }
+.template-setting summary { cursor: pointer; font-weight: 650; }
+.template-setting .form { margin-top: 1rem; }
+.header-actions { display: flex; gap: .5rem; align-items: center; }
+.invitation-input { width: 100%; margin: .5rem 0; padding: .65rem; border: 1px solid var(--border); border-radius: .5rem; }

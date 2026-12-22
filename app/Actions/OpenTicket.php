@@ -5,15 +5,17 @@ namespace App\Actions;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Workspace;
-use Illuminate\Support\Facades\DB;
+use App\Support\PrivateAttachments;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class OpenTicket
 {
+    public function __construct(private PrivateAttachments $files) {}
+
     public function handle(Workspace $workspace, User $customer, array $input): Ticket
     {
-        return DB::transaction(function () use ($workspace, $customer, $input) {
+        return $this->files->transaction($input['attachments'] ?? [], function ($attach) use ($workspace, $customer, $input) {
             $identity = ['customer_id' => $customer->id, 'opening_key' => strtolower($input['request_key'])];
 
             $department = $workspace->departments()
@@ -40,16 +42,17 @@ class OpenTicket
             ]);
 
             if ($ticket->wasRecentlyCreated) {
-                $ticket->messages()->create([
+                $message = $ticket->messages()->create([
                     'workspace_id' => $workspace->id,
                     'author_id' => $customer->id,
                     'visibility' => 'public',
                     'body' => $input['body'],
                     'request_key' => $identity['opening_key'],
                 ]);
+                $attach($message);
             }
 
             return $ticket;
-        }, attempts: 3);
+        });
     }
 }

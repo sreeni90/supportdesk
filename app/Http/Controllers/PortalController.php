@@ -6,6 +6,7 @@ use App\Actions\OpenTicket;
 use App\Http\Requests\OpenTicketRequest;
 use App\Models\Ticket;
 use App\Models\Workspace;
+use App\Support\UploadScanner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -31,6 +32,7 @@ class PortalController extends Controller
 
         return view('portal.create', [
             'site' => $site,
+            'uploads' => app(UploadScanner::class)->available(),
             'departments' => $site->departments()->where('active', true)->orderBy('name')->get(['id', 'name']),
             'requestKey' => (string) Str::uuid(),
         ]);
@@ -55,7 +57,8 @@ class PortalController extends Controller
         return view('portal.show', [
             'site' => $site,
             'ticket' => $ticket,
-            'messages' => $ticket->messages()->where('visibility', 'public')->orderBy('id')->get(['body', 'created_at']),
+            'uploads' => app(UploadScanner::class)->available(),
+            'messages' => $ticket->messages()->where('visibility', 'public')->orderBy('id')->with('attachments:id,message_id,display_name,scan_state')->get(['id', 'body', 'created_at']),
         ]);
     }
 }

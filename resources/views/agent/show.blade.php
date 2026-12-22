@@ -20,13 +20,18 @@
                 @foreach ($messages as $message)
                     <li @class(['panel message', 'internal-message' => $message->visibility === 'internal'])>
                         @if ($message->visibility === 'internal')
-                            <strong class="internal-label">Internal note</strong>
+                            <strong class="internal-label"><span aria-hidden="true">▣</span> Internal note</strong>
                         @endif
-                        <time datetime="{{ $message->created_at->toAtomString() }}">{{ $message->created_at->format('M j, Y · H:i') }} UTC</time>
+                        <time datetime="{{ $message->created_at->toAtomString() }}">{{ $message->created_at->copy()->setTimezone(auth()->user()->timezone ?? 'UTC')->format('M j, Y · H:i T') }}</time>
                         <p>{{ $message->body }}</p>
+                        <x-message-files :files="$message->attachments" />
                     </li>
                 @endforeach
             </ol>
+            @if ($ticket->state !== 'closed')
+                <x-message-form kind="reply" :uploads="$uploads" :templates="$templates" :action="route('agent.reply', [$workspace->slug, $ticket->id])" />
+            @endif
+            <x-message-form kind="note" :uploads="$uploads" :action="route('agent.note', [$workspace->slug, $ticket->id])" />
         </section>
 
         <section aria-labelledby="routing-heading">
@@ -37,6 +42,24 @@
                     <div><dt>Assignee</dt><dd>{{ $ticket->assignee?->name ?? 'Unassigned' }}</dd></div>
                     <div><dt>Priority</dt><dd>{{ $priorityLabel }}</dd></div>
                 </dl>
+
+                @if ($ticket->nextStates())
+                    <form class="form" method="post" action="{{ route('agent.state', [$workspace->slug, $ticket->id]) }}">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="from_state" value="{{ $ticket->state }}">
+                        <div class="field">
+                            <label for="ticket-state">Change status</label>
+                            <select required id="ticket-state" name="state">
+                                <option value="">Choose a status</option>
+                                @foreach ($ticket->nextStates() as $state)
+                                    <option value="{{ $state }}">{{ \App\Models\Ticket::STATES[$state] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <button class="quiet-button" type="submit">Save status</button>
+                    </form>
+                @endif
 
                 @if ($canRoute)
                     <form class="form" method="post" action="{{ route('agent.assign', [$workspace->slug, $ticket->id]) }}">

@@ -14,10 +14,16 @@
         <ol class="conversation">
             @foreach ($messages as $message)
                 <li class="panel message">
-                    <time datetime="{{ $message->created_at->toAtomString() }}">{{ $message->created_at->format('M j, Y · H:i') }} UTC</time>
+                    <time datetime="{{ $message->created_at->toAtomString() }}">{{ $message->created_at->copy()->setTimezone(auth()->user()->timezone ?? 'UTC')->format('M j, Y · H:i T') }}</time>
                     <p>{{ $message->body }}</p>
+                    <x-message-files :files="$message->attachments" />
                 </li>
             @endforeach
         </ol>
     </section>
+    @if ($ticket->state !== 'closed')
+        <x-message-form kind="customer" :uploads="$uploads" :action="route('portal.reply', [$site->slug, $ticket->reference])" />
+    @else
+        <p class="actions">This request is closed. <a href="{{ route('portal.create', $site->slug) }}">Open a new request</a></p>
+    @endif
 </x-layout>

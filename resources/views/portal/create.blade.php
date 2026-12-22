@@ -11,7 +11,7 @@
             </div>
         @else
             <div class="panel auth-panel">
-                <form action="{{ route('portal.store', $site->slug) }}" method="post" class="form">
+                <form action="{{ route('portal.store', $site->slug) }}" method="post" enctype="multipart/form-data" class="form">
                     @csrf
                     <input type="hidden" name="request_key" value="{{ $requestKey }}">
                     <x-field label="Subject" name="subject" required maxlength="160" />
@@ -36,6 +36,7 @@
                             <p class="field-error" id="body-error">{{ $message }}</p>
                         @enderror
                     </div>
+                    <x-attachments-input id="opening-files" :uploads="$uploads" />
                     <button type="submit" class="button">Send request</button>
                 </form>
             </div>

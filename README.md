@@ -4,6 +4,8 @@ SupportDesk is a self-hosted help desk with a private customer portal, departmen
 
 Download the install ZIP and its SHA-256 checksum from [Releases](https://github.com/sreeni90/supportdesk/releases). Follow the [installation guide](docs/INSTALL.md), [upgrade and restore guide](docs/UPGRADE.md), and [release checks](docs/RELEASE-CHECKS.md).
 
+![SupportDesk conversation with a public reply, a separate staff note, and ticket routing controls](docs/screenshots/conversation.png)
+
 ## Run from source
 
 Use PHP 8.3 or 8.4 with Composer 2, Node.js 24 with npm, and the PDO driver for your database. CI covers MySQL 8.4 and MariaDB 10.11. The development default is SQLite.

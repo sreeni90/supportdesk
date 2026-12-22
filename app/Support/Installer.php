@@ -28,7 +28,7 @@ class Installer
     public function preflight(array $input, string $secret): void
     {
         if (! extension_loaded('pdo_mysql') || ! is_writable(base_path()) || ! is_writable(storage_path('app')) ||
-            ! is_writable(bootstrap_path('cache')) || app()->configurationIsCached() ||
+            ! is_writable(app()->bootstrapPath('cache')) || app()->configurationIsCached() ||
             ! is_file(public_path('build/manifest.json'))) {
             throw new RuntimeException('The PHP MySQL driver, compiled assets, and writable application directories are required. Clear the config cache before setup.');
         }

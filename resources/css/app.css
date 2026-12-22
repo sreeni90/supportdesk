@@ -89,3 +89,24 @@ h1 + p, .empty-state h2 + p { margin-top: .6rem; color: var(--muted); }
 .section-title { margin: 0 0 .75rem; }
 .conversation { display: grid; gap: .75rem; padding: 0; list-style: none; }
 .message p { margin-top: .45rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.queue-filters, .routing-panel { padding: clamp(1rem, 4vw, 1.35rem); }
+.filter-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
+.queue-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem; margin-block: 1rem; color: var(--muted); font-size: .9rem; }
+.queue-meta { margin-top: .2rem; color: var(--muted); font-size: .875rem; }
+.agent-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem); align-items: start; gap: 1.5rem; }
+.routing-panel dl { display: grid; gap: .6rem; }
+.routing-panel dt { color: var(--muted); font-size: .875rem; }
+.routing-panel dd { overflow-wrap: anywhere; }
+.routing-panel .form { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; }
+.internal-message { border-left: .25rem solid var(--brand); background: var(--accent); }
+.internal-label { display: block; font-size: .875rem; margin-bottom: .2rem; }
+
+@media (max-width: 48rem) {
+    .filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .agent-detail { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 28rem) {
+    .filter-fields { grid-template-columns: minmax(0, 1fr); }
+}

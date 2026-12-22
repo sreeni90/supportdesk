@@ -24,6 +24,16 @@ class Ticket extends Model
         'urgent' => 'Urgent',
     ];
 
+    public function nextStates(): array
+    {
+        return match ($this->state) {
+            'open' => ['pending_customer', 'resolved'],
+            'pending_customer' => ['open', 'resolved'],
+            'resolved' => ['open', 'closed'],
+            default => [],
+        };
+    }
+
     protected function casts(): array
     {
         return [

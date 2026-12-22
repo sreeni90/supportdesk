@@ -62,3 +62,67 @@ jobs:
       - run: php artisan test
         env:
           DB_PORT: ${{ job.services.database.ports[3306] }}
+
+  release-check:
+    needs: tests
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root
+          MARIADB_DATABASE: supportdesk_install
+          MARIADB_USER: supportdesk
+          MARIADB_PASSWORD: ci-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_mysql
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: scripts/package-release "$GITHUB_REF_NAME"
+        if: github.ref_type == 'tag'
+      - run: scripts/package-release v0.1.0
+        if: github.ref_type != 'tag'
+      - name: Verify install and restore from packaged files
+        env:
+          DB_CONTAINER: ${{ job.services.database.id }}
+          DB_PORT: ${{ job.services.database.ports[3306] }}
+        run: |
+          docker exec "$DB_CONTAINER" mariadb -uroot -pci-root -e "CREATE DATABASE supportdesk_restore; GRANT ALL ON supportdesk_restore.* TO 'supportdesk'@'%';"
+          (cd dist && sha256sum -c ./*.sha256)
+          RELEASE_ZIP="$(realpath dist/*-install.zip)" python3 scripts/smoke-release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supportdesk-release
+          path: dist/supportdesk-*
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: release-check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: supportdesk-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" supportdesk-*-install.zip supportdesk-*-install.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "SupportDesk $GITHUB_REF_NAME" \
+            --notes "First SupportDesk release. Includes the customer portal, agent queues, private conversation tools, workspace administration, and the shared-host installer. See the included installation and upgrade guides."

@@ -4,7 +4,12 @@
             <p class="eyebrow">{{ $workspace->name }}</p>
             <h1>Ticket queue</h1>
         </div>
-        <a class="quiet-button" href="{{ route('portal.index', $workspace->slug) }}">Customer portal</a>
+        <div class="actions">
+            @if ($canRoute)
+                <a class="quiet-button" href="{{ route('agent.admin', $workspace->slug) }}">Settings</a>
+            @endif
+            <a class="quiet-button" href="{{ route('portal.index', $workspace->slug) }}">Customer portal</a>
+        </div>
     </div>
 
     <form class="panel queue-filters" method="get" action="{{ route('agent.index', $workspace->slug) }}">

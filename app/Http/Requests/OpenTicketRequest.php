@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Ticket;
+use App\Support\PrivateAttachments;
 use Illuminate\Foundation\Http\FormRequest;
 
 class OpenTicketRequest extends FormRequest
@@ -19,6 +20,7 @@ class OpenTicketRequest extends FormRequest
             'subject' => ['required', 'string', 'max:160'],
             'body' => ['required', 'string', 'max:10000'],
             'request_key' => ['required', 'uuid'],
+            ...PrivateAttachments::rules(),
         ];
     }
 }

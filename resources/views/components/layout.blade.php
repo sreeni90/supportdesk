@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="same-origin">
     <title>{{ $title }} · SupportDesk</title>
-    @vite('resources/css/app.css')
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>
     <a href="#main" class="skip-link">Skip to content</a>
@@ -22,10 +22,15 @@
                 SupportDesk
             </a>
             @auth
+                <div class="header-actions">
+                @if (auth()->user()->hasVerifiedEmail())
+                    <a class="quiet-button" href="{{ route('profile.show') }}">Profile</a>
+                @endif
                 <form action="{{ route('logout') }}" method="post">
                     @csrf
                     <button class="quiet-button" type="submit">Sign out</button>
                 </form>
+                </div>
             @else
                 @unless(request()->routeIs('login'))
                     <a class="quiet-button" href="{{ route('login') }}">Sign in</a>

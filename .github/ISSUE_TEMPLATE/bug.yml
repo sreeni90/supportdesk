@@ -1,0 +1,16 @@
+name: Bug report
+description: Report an issue with a SupportDesk release.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: SupportDesk version, PHP version, and database engine
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Steps to reproduce and expected behavior
+      description: Use synthetic records and remove credentials or customer content.
+    validations:
+      required: true

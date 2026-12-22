@@ -23,3 +23,9 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/dist/
+/storage/app/supportdesk-setup-secret
+/storage/app/supportdesk-installer-lock
+/storage/app/supportdesk-install-journal
+/storage/app/supportdesk-installed
+/.sd-*

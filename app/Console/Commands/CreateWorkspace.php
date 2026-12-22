@@ -2,10 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\ProvisionWorkspace;
 use App\Models\User;
-use App\Models\Workspace;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -15,7 +14,7 @@ class CreateWorkspace extends Command
 
     protected $description = 'Create a support portal with a verified owner and a General department';
 
-    public function handle(): int
+    public function handle(ProvisionWorkspace $provision): int
     {
         $values = [
             'slug' => $this->argument('slug'),
@@ -42,26 +41,7 @@ class CreateWorkspace extends Command
             return self::FAILURE;
         }
 
-        $workspace = DB::transaction(function () use ($values, $owner) {
-            $workspace = Workspace::create([
-                'slug' => $values['slug'],
-                'name' => $values['name'],
-                'owner_user_id' => $owner->id,
-            ]);
-
-            DB::table('memberships')->insert([
-                'workspace_id' => $workspace->id,
-                'user_id' => $owner->id,
-                'role' => 'manager',
-                'active_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            $workspace->departments()->create(['name' => 'General']);
-
-            return $workspace;
-        });
+        $workspace = $provision->handle($owner, $values['slug'], $values['name']);
 
         $this->info(route('portal.index', $workspace->slug));
 

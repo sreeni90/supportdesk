@@ -33,6 +33,7 @@ class InstallController extends Controller
             'db_password' => ['required', 'string', 'max:255'],
             'name' => ['required', 'string', 'max:120'],
             'workspace' => ['required', 'string', 'max:120'],
+            'timezone' => ['nullable', 'timezone:all', 'max:64'],
             'slug' => ['required', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', 'max:80'],
             'email' => ['required', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:12', 'max:72'],

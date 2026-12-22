@@ -134,6 +134,13 @@ require getcwd().'/public/index.php';
             }
             _, page = installer.request("/install", dict(fields, db_password="wrong"), expected=422)
             assert not (source / ".env").exists()
+            mariadb("mariadb", "-uroot", "-pci-root", "supportdesk_install", "-e",
+                    "CREATE TABLE unrelated_data (id INT); INSERT INTO unrelated_data VALUES (1);")
+            installer.request("/install", fields, expected=422)
+            unchanged = mariadb("mariadb", "-uroot", "-pci-root", "-NB", "supportdesk_install", "-e",
+                                "SELECT COUNT(*) FROM unrelated_data;", capture_output=True).stdout
+            assert unchanged.strip() == b"1"
+            mariadb("mariadb", "-uroot", "-pci-root", "supportdesk_install", "-e", "DROP TABLE unrelated_data;")
             _, page = installer.request("/install", fields)
             assert b"Preflight passed" in page and not (source / ".env").exists(), page[:500]
             _, page = installer.request("/install", dict(fields, step="install"))

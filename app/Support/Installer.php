@@ -90,7 +90,9 @@ class Installer
                         'email' => strtolower($input['email']),
                         'password' => Hash::make($input['password']),
                     ]);
-                    $provision->handle($owner, $input['slug'], $input['workspace']);
+                    $workspace = $provision->handle($owner, $input['slug'], $input['workspace']);
+                    $workspace->timezone = $input['timezone'] ?? 'UTC';
+                    $workspace->save();
                 });
 
                 $this->write(base_path('.env'), $this->environment($input, $key));

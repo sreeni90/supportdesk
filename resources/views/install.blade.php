@@ -28,6 +28,13 @@
             <div class="field"><label for="password">Owner password</label><input id="password" name="password" type="password" minlength="12" required></div>
             <div class="field"><label for="workspace">Workspace name</label><input id="workspace" name="workspace" required></div>
             <div class="field"><label for="slug">Portal slug</label><input id="slug" name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></div>
+            <div class="field"><label for="setup-timezone">Workspace timezone</label>
+                <select id="setup-timezone" name="timezone">
+                    @foreach (DateTimeZone::listIdentifiers() as $timezone)
+                        <option @selected($timezone === 'UTC')>{{ $timezone }}</option>
+                    @endforeach
+                </select>
+            </div>
             <details>
                 <summary>SMTP settings</summary>
                 <div class="field"><label for="smtp_host">SMTP host</label><input id="smtp_host" name="smtp_host"></div>

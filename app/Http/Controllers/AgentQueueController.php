@@ -7,6 +7,7 @@ use App\Http\Requests\RouteTicketRequest;
 use App\Models\Ticket;
 use App\Models\Workspace;
 use App\Support\StaffAccess;
+use App\Support\TicketEvents;
 use App\Support\UploadScanner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,9 @@ class AgentQueueController extends Controller
         $access = StaffAccess::for($ws, $request->user());
         $filters = $request->validate([
             'department' => ['nullable', 'integer', 'min:1'],
-            'assignee' => ['nullable', 'regex:/^(?:unassigned|[1-9][0-9]{0,17})$/D'],
+            'assignee' => ['nullable', 'regex:/^(?:me|unassigned|[1-9][0-9]{0,17})$/D'],
+            'q' => ['nullable', 'string', 'max:120'],
+            'sort' => ['nullable', Rule::in(['recent', 'oldest', 'priority'])],
             'priority' => ['nullable', Rule::in(array_keys(Ticket::PRIORITIES))],
             'state' => ['nullable', Rule::in(array_keys(Ticket::STATES))],
         ]);
@@ -31,17 +34,31 @@ class AgentQueueController extends Controller
             ->when($filters['priority'] ?? null, fn ($query, $priority) => $query->where('priority', $priority))
             ->when($filters['state'] ?? null, fn ($query, $state) => $query->where('state', $state));
 
+        if (filled($filters['q'] ?? null)) {
+            $term = $filters['q'];
+            $pattern = '%'.strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $queue->where(fn ($query) => $query
+                ->where('reference', strtoupper($term))
+                ->orWhereRaw("LOWER(subject) LIKE LOWER(?) ESCAPE '!'", [$pattern]));
+        }
+
         $assignee = $filters['assignee'] ?? null;
         $tickets = (clone $queue)
             ->when($assignee === 'unassigned', fn ($query) => $query->whereNull('assignee_id'))
-            ->when($assignee && $assignee !== 'unassigned', fn ($query) => $query
+            ->when($assignee === 'me', fn ($query) => $query->where('assignee_id', $request->user()->id))
+            ->when($assignee && ! in_array($assignee, ['unassigned', 'me'], true), fn ($query) => $query
                 ->where('assignee_id', $assignee)
                 ->whereIn('assignee_id', $access->agents()->select('users.id')))
-            ->with(['department:id,name', 'assignee:id,name'])
-            ->orderByDesc('last_activity_at')
-            ->orderByDesc('id')
-            ->paginate(25)
-            ->appends($filters);
+            ->with(['department:id,name', 'assignee:id,name']);
+
+        match ($filters['sort'] ?? 'recent') {
+            'priority' => $tickets->orderByRaw("CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END")
+                ->orderByDesc('last_activity_at')->orderByDesc('id'),
+            'oldest' => $tickets->orderBy('created_at')->orderBy('id'),
+            default => $tickets->orderByDesc('last_activity_at')->orderByDesc('id'),
+        };
+
+        $tickets = $tickets->paginate(25)->appends($filters);
 
         return view('agent.index', [
             'workspace' => $ws,
@@ -81,6 +98,31 @@ class AgentQueueController extends Controller
             'stateLabel' => Ticket::STATES[$ticket->state],
             'priorityLabel' => Ticket::PRIORITIES[$ticket->priority],
         ]);
+    }
+
+    public function priority(Request $request, Workspace $ws, string $id): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $ws, $id) {
+            $access = StaffAccess::for($ws, $request->user(), lock: true);
+            $ticket = $access->tickets()->lockForUpdate()->findOrFail($id);
+            $priorities = array_keys(Ticket::PRIORITIES);
+            $input = $request->validate([
+                'priority' => ['required', Rule::in($priorities)],
+                'from_priority' => ['required', Rule::in($priorities)],
+            ]);
+            abort_unless($input['from_priority'] === $ticket->priority, 409, 'The priority changed. Reload the ticket.');
+
+            if ($input['priority'] !== $ticket->priority) {
+                $ticket->priority = $input['priority'];
+                $ticket->save();
+                TicketEvents::record($ticket, $request->user(), 'priority_changed', [
+                    'from' => $input['from_priority'],
+                    'to' => $ticket->priority,
+                ]);
+            }
+        }, attempts: 3);
+
+        return redirect()->route('agent.show', [$ws->slug, $id], 303)->with('status', 'Priority saved.');
     }
 
     public function assign(RouteTicketRequest $request, Workspace $ws, string $id, RouteTicket $action): RedirectResponse

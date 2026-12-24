@@ -120,6 +120,63 @@ class ConversationTest extends TestCase
         $this->actingAs($agent)->get(route('agent.show', ['acme', $ticket->id]))->assertOk()->assertDontSee('Next steps');
     }
 
+    public function test_manager_retries_email_without_circumventing_workspace_scope_or_active_leases(): void
+    {
+        [, $ticket, $owner, $agent, $customer] = $this->fixture();
+        $this->artisan('supportdesk:workspace', ['slug' => 'elsewhere', 'name' => 'Elsewhere', 'owner-email' => $owner->email])->assertSuccessful();
+        $mail = Mail::partialMock();
+        $mail->shouldReceive('raw')->once()->andThrow(new RuntimeException('SMTP unavailable'));
+        $this->actingAs($agent)->post(route('agent.reply', ['acme', $ticket->id]), [
+            'request_key' => Str::uuid()->toString(), 'body' => 'Public message', 'confirm_public' => '1',
+        ])->assertStatus(303);
+
+        $id = DB::table('deliveries')->value('id');
+        $retry = route('agent.deliveries.retry', ['acme', $id]);
+        $list = route('agent.deliveries.index', 'acme');
+        $this->get($list)->assertForbidden();
+        $this->post($retry, ['tries' => 1])->assertForbidden();
+        $this->actingAs($owner)->get($list)->assertOk()
+            ->assertSee($ticket->reference)->assertSee('Retry email')
+            ->assertDontSee($customer->email)->assertDontSee('Public message');
+        $this->post(route('agent.deliveries.retry', ['elsewhere', $id]), ['tries' => 1])->assertNotFound();
+
+        DB::table('deliveries')->where('id', $id)->update([
+            'state' => 'sending', 'lease' => Str::uuid()->toString(), 'lease_expires_at' => now()->addMinute(),
+        ]);
+        $this->post($retry, ['tries' => 1])->assertStatus(303)->assertSessionHas('status', 'The delivery status changed. Review the current list.');
+        $this->assertDatabaseHas('deliveries', ['id' => $id, 'state' => 'sending', 'tries' => 1]);
+
+        DB::table('deliveries')->where('id', $id)->update([
+            'state' => 'failed', 'last_error_code' => 'transport', 'tries' => 8, 'lease' => null, 'lease_expires_at' => null,
+        ]);
+        $mail->shouldReceive('raw')->once()->withArgs(fn ($text) => str_contains($text, $ticket->reference));
+        $this->post($retry, ['tries' => 8])->assertStatus(303)->assertSessionHas('status', 'Reply email sent.');
+        $this->post($retry, ['tries' => 8])->assertStatus(303)->assertSessionHas('status', 'The delivery status changed. Review the current list.');
+        $this->assertDatabaseHas('deliveries', ['id' => $id, 'state' => 'sent', 'tries' => 9]);
+        $this->assertDatabaseHas('activity_logs', ['event' => 'reply_delivery_retried', 'subject_id' => $id, 'actor_id' => $owner->id]);
+        $this->assertDatabaseCount('activity_logs', 1);
+        $this->assertDatabaseCount('ticket_messages', 2);
+        $this->get($list)->assertOk()->assertDontSee($ticket->reference);
+    }
+
+    public function test_retry_refuses_a_recipient_who_no_longer_matches_the_ticket_customer(): void
+    {
+        [, $ticket, $owner, $agent, $customer] = $this->fixture();
+        $mail = Mail::partialMock();
+        $mail->shouldReceive('raw')->once()->andThrow(new RuntimeException('SMTP unavailable'));
+        $this->actingAs($agent)->post(route('agent.reply', ['acme', $ticket->id]), [
+            'request_key' => Str::uuid()->toString(), 'body' => 'Public reply', 'confirm_public' => '1',
+        ])->assertStatus(303);
+        $customer->forceFill(['email' => 'replacement@example.test'])->save();
+        $id = DB::table('deliveries')->value('id');
+
+        $this->actingAs($owner)->post(route('agent.deliveries.retry', ['acme', $id]), ['tries' => 1])
+            ->assertStatus(303)->assertSessionHas('status', 'The email could not be sent. Check the current delivery status.');
+        $this->assertDatabaseHas('deliveries', ['id' => $id, 'state' => 'failed', 'last_error_code' => 'recipient_unavailable']);
+        $this->get(route('agent.deliveries.index', 'acme'))->assertOk()
+            ->assertSee('The verified recipient is unavailable.')->assertDontSee('Retry email');
+    }
+
     private function fixture(): array
     {
         $owner = User::factory()->create();

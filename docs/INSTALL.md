@@ -2,7 +2,7 @@
 
 Use PHP 8.3 or 8.4 with cURL, DOM, Fileinfo, Mbstring, OpenSSL, PDO MySQL, Session, Tokenizer and XML. Use a dedicated MySQL 8.4 or MariaDB 10.11 database with InnoDB and utf8mb4. The install ZIP contains production dependencies and compiled assets.
 
-1. Download the install ZIP and SHA-256 file. Check them together with `sha256sum -c supportdesk-v0.1.0-install.zip.sha256`.
+1. Download the install ZIP and SHA-256 file. Check them together with `sha256sum -c supportdesk-v0.2.0-install.zip.sha256`.
 2. Extract under a private directory, such as `/home/account/apps/supportdesk`. Point the HTTPS subdomain to that installation's `public/` directory. The web PHP user needs write access to the application directory during setup and to `storage/` and `bootstrap/cache/` afterward. Turn off directory listing.
 3. Create an empty database and a dedicated database user in your hosting panel. Note the full names, including any account prefix.
 4. Generate 32 random bytes represented as 64 lowercase hex characters. On a trusted computer, run `openssl rand -hex 32`. Save only the output to `storage/app/supportdesk-setup-secret` outside the web root. Restrict read and write access to the deployment and web PHP accounts.
@@ -18,7 +18,7 @@ Install and update ClamAV signatures on the host, then set `SUPPORTDESK_CLAMAV_B
 
 ## Email retries
 
-The app attempts public-reply email after saving the message. For automatic retries, run `php artisan schedule:run` each minute from the application directory. Without cron, run `php artisan supportdesk:deliveries` manually. The workspace settings show pending or failed email counts. A mail server can accept a message before its sender sees a failure. Retried deliveries use a stable message ID, and delivery can still occur twice.
+The app attempts public-reply email after saving the message. For automatic retries, run `php artisan schedule:run` each minute from the application directory. Managers can open **Settings → Emails awaiting delivery or failed** and retry a delivery from the browser. Without cron, this works alongside the manual `php artisan supportdesk:deliveries` command. A mail server can accept a message before its sender sees a failure. Retried deliveries use a stable message ID, and delivery can still occur twice.
 
 ## Source installation
 

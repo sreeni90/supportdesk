@@ -118,3 +118,12 @@ h1 + p, .empty-state h2 + p { margin-top: .6rem; color: var(--muted); }
 .template-setting .form { margin-top: 1rem; }
 .header-actions { display: flex; gap: .5rem; align-items: center; }
 .invitation-input { width: 100%; margin: .5rem 0; padding: .65rem; border: 1px solid var(--border); border-radius: .5rem; }
+
+.queue-search { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 1fr); gap: .85rem; margin-bottom: .85rem; }
+
+@media (max-width: 28rem) {
+    .queue-search { grid-template-columns: minmax(0, 1fr); }
+}
+.delivery-row { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 1rem; }
+.delivery-row > div { flex: 1 1 14rem; min-width: 0; }
+.delivery-row .ticket-reference { color: var(--brand); }

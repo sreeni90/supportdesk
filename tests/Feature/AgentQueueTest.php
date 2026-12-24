@@ -148,6 +148,59 @@ class AgentQueueTest extends TestCase
         $this->assertDatabaseCount('ticket_events', 0);
     }
 
+    public function test_queue_search_is_literal_and_scoped_and_can_sort_by_priority(): void
+    {
+        $owner = User::factory()->create();
+        $agent = User::factory()->create();
+        $customer = User::factory()->create();
+        $workspace = $this->workspace($owner, 'acme');
+        $billing = $this->department($workspace, 'Billing', $agent);
+        $private = $this->department($workspace, 'Private');
+        $oldest = $this->ticket($workspace, $customer, $billing, 'Billing setup');
+        $high = $this->ticket($workspace, $customer, $billing, 'Billing at 100%');
+        $high->forceFill(['assignee_id' => $agent->id, 'priority' => 'urgent'])->save();
+        $hidden = $this->ticket($workspace, $customer, $private, 'Billing in another department');
+        $queue = route('agent.index', 'acme');
+
+        $this->actingAs($agent)->get($queue.'?q=Billing&sort=priority')->assertOk()
+            ->assertSeeInOrder(['Billing at 100%', 'Billing setup'])
+            ->assertSee('2 tickets')->assertDontSee($hidden->subject);
+        $this->get($queue.'?q=Billing&sort=oldest')->assertOk()
+            ->assertSeeInOrder([$oldest->subject, $high->subject]);
+        $this->get($queue.'?q=Billing&assignee=me')->assertOk()
+            ->assertSee($high->subject)->assertDontSee($oldest->subject);
+        $this->get($queue.'?q=%25')->assertOk()
+            ->assertSee($high->subject)->assertDontSee($oldest->subject)->assertSee('1 ticket');
+        $this->get($queue.'?q='.strtolower($high->reference))->assertOk()->assertSee($high->subject);
+        $this->get($queue.'?q='.$hidden->reference)->assertOk()->assertSee('0 tickets');
+    }
+
+    public function test_scoped_agent_can_update_priority_without_touching_customer_activity(): void
+    {
+        $owner = User::factory()->create();
+        $agent = User::factory()->create();
+        $customer = User::factory()->create();
+        $workspace = $this->workspace($owner, 'acme');
+        $billing = $this->department($workspace, 'Billing', $agent);
+        $private = $this->department($workspace, 'Private');
+        $ticket = $this->ticket($workspace, $customer, $billing, 'Billing request');
+        $hidden = $this->ticket($workspace, $customer, $private, 'Hidden request');
+        $url = route('agent.priority', ['acme', $ticket->id]);
+        $this->travel(1)->minutes();
+
+        $this->actingAs($agent)->patch($url, ['from_priority' => 'normal', 'priority' => 'high'])
+            ->assertStatus(303)->assertSessionHas('status', 'Priority saved.');
+        $this->patchJson($url, ['from_priority' => 'normal', 'priority' => 'low'])->assertConflict();
+        $this->patchJson(route('agent.priority', ['acme', $hidden->id]), ['from_priority' => 'normal', 'priority' => 'urgent'])
+            ->assertNotFound();
+        $this->actingAs($customer)->patchJson($url, ['from_priority' => 'high', 'priority' => 'urgent'])->assertNotFound();
+        $this->assertSame('high', $ticket->fresh()->priority);
+        $this->assertEquals($ticket->last_activity_at, $ticket->fresh()->last_activity_at);
+        $this->assertDatabaseHas('ticket_events', ['ticket_id' => $ticket->id, 'actor_id' => $agent->id, 'event' => 'priority_changed']);
+        $this->assertDatabaseCount('ticket_events', 1);
+        $this->assertDatabaseCount('deliveries', 0);
+    }
+
     private function workspace(User $owner, string $slug): Workspace
     {
         $this->artisan('supportdesk:workspace', ['slug' => $slug, 'name' => ucfirst($slug).' Support', 'owner-email' => $owner->email])

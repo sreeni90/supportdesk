@@ -22,7 +22,10 @@
             <div><dt>Open or pending</dt><dd>{{ $open }}</dd></div>
             <div><dt>Average first reply</dt><dd>{{ $average === null ? '—' : number_format($average / 60, 1).' min' }}</dd></div>
             <div><dt>Tickets with agent replies</dt><dd>{{ $samples }}</dd></div>
-            <div><dt>Emails awaiting delivery or failed</dt><dd>{{ $pending }}</dd></div>
+            <div>
+                <dt><a href="{{ route('agent.deliveries.index', $ws->slug) }}">Emails awaiting delivery or failed</a></dt>
+                <dd>{{ $pending }}</dd>
+            </div>
         </dl>
     </section>
 

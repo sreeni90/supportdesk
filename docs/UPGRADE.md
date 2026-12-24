@@ -1,6 +1,6 @@
 # Upgrade and restore
 
-For the initial release, no earlier packaged version exists. If you ran a development checkout, take a full backup and qualify its migration path in staging before upgrading the live copy.
+SupportDesk v0.2.0 supports upgrading from v0.1.0. It uses the same database schema. Take a full backup and verify the new release with a staging copy before switching the live instance.
 
 1. Put the live instance in maintenance and pause scheduled retries. Record the current release, PHP and database versions.
 2. Back up the database, private `.env` including the existing application key, `storage/app/private/`, installed marker, and current application version. Preserve these together and protect the backups from public download.

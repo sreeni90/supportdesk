@@ -95,7 +95,7 @@ jobs:
           cache: npm
       - run: scripts/package-release "$GITHUB_REF_NAME"
         if: github.ref_type == 'tag'
-      - run: scripts/package-release v0.1.0
+      - run: scripts/package-release "$(awk '/^## v[0-9]/{print $2; exit}' CHANGELOG.md)"
         if: github.ref_type != 'tag'
       - name: Verify install and restore from packaged files
         env:
@@ -117,12 +117,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: supportdesk-release
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes="$(mktemp)"
+          awk -v version="$GITHUB_REF_NAME" '/^## / { if (show) exit; show = ($2 == version); next } show' CHANGELOG.md > "$notes"
+          test -s "$notes"
           gh release create "$GITHUB_REF_NAME" supportdesk-*-install.zip supportdesk-*-install.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "SupportDesk $GITHUB_REF_NAME" \
-            --notes "First SupportDesk release. Includes the customer portal, agent queues, private conversation tools, workspace administration, and the shared-host installer. See the included installation and upgrade guides."
+            --notes-file "$notes"

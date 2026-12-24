@@ -1,6 +1,6 @@
 # SupportDesk
 
-SupportDesk is a self-hosted help desk with a private customer portal, department queues, and staff-only notes. A customer can open a ticket and follow the conversation. An agent can route, reply to and resolve requests from the queue.
+SupportDesk is a self-hosted help desk with a private customer portal, department queues, and staff-only notes. A customer can open a ticket and follow the conversation. Agents can search and prioritize the queue, and managers can review and retry pending reply email.
 
 Download the install ZIP and its SHA-256 checksum from [Releases](https://github.com/sreeni90/supportdesk/releases). Follow the [installation guide](docs/INSTALL.md), [upgrade and restore guide](docs/UPGRADE.md), and [release checks](docs/RELEASE-CHECKS.md).
 
@@ -33,4 +33,4 @@ php artisan test
 vendor/bin/pint --test
 ```
 
-Attachments require an installed, current ClamAV scanner. Reply emails require configured mail transport and a cron job or manual delivery command for retries. The first release covers portal conversations, departments, routing and response metrics. See the [support policy](SECURITY.md) for reporting a security issue.
+Attachments require an installed, current ClamAV scanner. Reply emails require configured mail transport and a cron job or manual delivery command for retries. See the [changelog](CHANGELOG.md) for release changes. See the [support policy](SECURITY.md) for reporting a security issue.

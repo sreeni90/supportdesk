@@ -6,6 +6,7 @@ use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\MembershipController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReplyDeliveryController;
 use App\Http\Controllers\WorkspaceAdminController;
 use App\Models\Workspace;
 use App\Support\StaffAccess;
@@ -42,6 +43,7 @@ Route::prefix('w/{ws:slug}/tickets')
         Route::post('/{id}/replies', [ConversationController::class, 'reply'])->whereNumber('id')->middleware('throttle:20,1')->name('reply');
         Route::post('/{id}/notes', [ConversationController::class, 'note'])->whereNumber('id')->middleware('throttle:20,1')->name('note');
         Route::patch('/{id}/state', [ConversationController::class, 'state'])->whereNumber('id')->name('state');
+        Route::patch('/{id}/priority', [AgentQueueController::class, 'priority'])->whereNumber('id')->name('priority');
         Route::patch('/{id}/assign', [AgentQueueController::class, 'assign'])->whereNumber('id')->name('assign');
     });
 
@@ -51,6 +53,9 @@ Route::get('/files/{id}', AttachmentController::class)->whereNumber('id')
 Route::prefix('w/{ws:slug}/settings')->name('agent.')
     ->middleware(['auth', 'verified', 'cache.headers:private;no_store'])
     ->group(function () {
+        Route::get('/deliveries', [ReplyDeliveryController::class, 'index'])->name('deliveries.index');
+        Route::post('/deliveries/{delivery}/retry', [ReplyDeliveryController::class, 'retry'])
+            ->whereNumber('delivery')->middleware('throttle:6,1')->name('deliveries.retry');
         Route::get('/', [WorkspaceAdminController::class, 'index'])->name('admin');
         Route::post('/departments', [WorkspaceAdminController::class, 'department'])->name('department');
         Route::post('/agents', [WorkspaceAdminController::class, 'agent'])->name('department.agent');

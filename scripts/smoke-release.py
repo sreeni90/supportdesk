@@ -186,7 +186,15 @@ require getcwd().'/public/index.php';
             owner = login("owner@example.test")
             assert b"Backup smoke message." in owner.request(detail)[1]
             assert owner.request("/files/1")[1] == PNG
-            assert b"Restore this ticket" in owner.request("/w/example/tickets")[1]
+            _, queue = owner.request("/w/example/tickets?q=Restore+this+ticket&sort=priority")
+            assert b"Restore this ticket" in queue
+            _, staff_ticket = owner.request("/w/example/tickets/1")
+            owner.request("/w/example/tickets/1/priority", {
+                "_token": token(staff_ticket), "_method": "PATCH", "from_priority": "normal", "priority": "urgent",
+            }, expected=303)
+            _, urgent_queue = owner.request("/w/example/tickets?priority=urgent")
+            assert b"Restore this ticket" in urgent_queue
+            assert b"No pending or failed delivery" in owner.request("/w/example/settings/deliveries")[1]
             print(f"Verified exact release ZIP, restored sign-in and private file in {time.monotonic() - started:.1f}s.")
         finally:
             process.terminate()

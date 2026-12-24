@@ -43,6 +43,21 @@
                     <div><dt>Priority</dt><dd>{{ $priorityLabel }}</dd></div>
                 </dl>
 
+                <form class="form" method="post" action="{{ route('agent.priority', [$workspace->slug, $ticket->id]) }}">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="from_priority" value="{{ $ticket->priority }}">
+                    <div class="field">
+                        <label for="ticket-priority">Change priority</label>
+                        <select id="ticket-priority" name="priority">
+                            @foreach (\App\Models\Ticket::PRIORITIES as $value => $label)
+                                <option value="{{ $value }}" @selected($ticket->priority === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button class="quiet-button" type="submit">Save priority</button>
+                </form>
+
                 @if ($ticket->nextStates())
                     <form class="form" method="post" action="{{ route('agent.state', [$workspace->slug, $ticket->id]) }}">
                         @csrf

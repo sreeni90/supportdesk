@@ -13,6 +13,18 @@
     </div>
 
     <form class="panel queue-filters" method="get" action="{{ route('agent.index', $workspace->slug) }}">
+        <div class="queue-search">
+            <x-field label="Search tickets" name="q" type="search" :value="$filters['q'] ?? null"
+                maxlength="120" placeholder="Subject or reference" />
+            <div class="field">
+                <label for="sort">Sort</label>
+                <select id="sort" name="sort">
+                    <option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>Latest activity</option>
+                    <option value="priority" @selected(($filters['sort'] ?? null) === 'priority')>Highest priority</option>
+                    <option value="oldest" @selected(($filters['sort'] ?? null) === 'oldest')>Oldest opened</option>
+                </select>
+            </div>
+        </div>
         <div class="filter-fields">
             <div class="field">
                 <label for="department">Department</label>
@@ -27,6 +39,7 @@
                 <label for="assignee">Assignee</label>
                 <select id="assignee" name="assignee">
                     <option value="">All assignees</option>
+                    <option value="me" @selected(($filters['assignee'] ?? null) === 'me')>Assigned to me</option>
                     <option value="unassigned" @selected(($filters['assignee'] ?? null) === 'unassigned')>Unassigned</option>
                     @foreach ($agents as $agent)
                         <option value="{{ $agent->id }}" @selected(($filters['assignee'] ?? null) == $agent->id)>{{ $agent->name }}</option>

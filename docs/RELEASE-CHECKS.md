@@ -12,6 +12,8 @@
 | S-T02 to S-T07 · authorization and recovery | Feature tests exercise workspace isolation, revocation, allowlisted fields, retries and private downloads. |
 | S-T08 · mobile navigation | Chromium smoke at 360 and 1280 px. Check keyboard focus and long labels before each release. |
 | S-T09 · restore | Exact ZIP smoke restores a MariaDB dump, matching configuration and a private file. |
-| S-T10 · prior release upgrade | First release. The test suite also exercises building the full database schema from migrations. |
+| S-T10 · prior release upgrade | v0.2.0 uses the v0.1.0 schema. Preserve existing configuration and attachments using the upgrade guide. |
+| v0.2.0 · queue and priority | `AgentQueueTest` checks literal searches, filters and ordering under department scope, stale priority forms, and customer-visible activity. |
+| v0.2.0 · manual reply email | `ConversationTest` checks manager permissions, lease protection, stale requests and changed recipients. |
 
 GitHub Actions runs the feature suite on PHP 8.3 and 8.4 with MySQL 8.4 and MariaDB 10.11. The release job verifies the exact ZIP and checksum from a fresh installation on an isolated Linux runner with MariaDB. Its attachment fixture uses a test scanner. Validate real ClamAV signatures and delivery to a real mailbox on the target host before enabling production uploads and email. A specific commercial hosting panel is outside the CI matrix.

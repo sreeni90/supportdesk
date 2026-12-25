@@ -3,6 +3,7 @@
 use App\Http\Controllers\AgentQueueController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\FirstResponseController;
 use App\Http\Controllers\MembershipController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ProfileController;
@@ -53,6 +54,8 @@ Route::get('/files/{id}', AttachmentController::class)->whereNumber('id')
 Route::prefix('w/{ws:slug}/settings')->name('agent.')
     ->middleware(['auth', 'verified', 'cache.headers:private;no_store'])
     ->group(function () {
+        Route::get('/first-response', [FirstResponseController::class, 'index'])->name('sla.index');
+        Route::patch('/first-response/{department}', [FirstResponseController::class, 'update'])->whereNumber('department')->name('sla.update');
         Route::get('/deliveries', [ReplyDeliveryController::class, 'index'])->name('deliveries.index');
         Route::post('/deliveries/{delivery}/retry', [ReplyDeliveryController::class, 'retry'])
             ->whereNumber('delivery')->middleware('throttle:6,1')->name('deliveries.retry');

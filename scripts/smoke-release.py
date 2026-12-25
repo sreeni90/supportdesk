@@ -20,6 +20,9 @@ WEB = f"http://127.0.0.1:{PORT}"
 CANONICAL = f"https://127.0.0.1:{PORT}"
 DB_CONTAINER = os.environ["DB_CONTAINER"]
 DB_PORT = os.environ["DB_PORT"]
+SOURCE_DATABASE = os.environ.get("SOURCE_DATABASE", "supportdesk_install")
+RESTORE_DATABASE = os.environ.get("RESTORE_DATABASE", "supportdesk_restore")
+PREVIOUS_ZIP = os.environ.get("PREVIOUS_RELEASE_ZIP")
 PASSWORD = secrets.token_hex(16)
 SECRET = secrets.token_hex(32)
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZsAAAAASUVORK5CYII=")
@@ -107,7 +110,11 @@ def main():
         assert not ({".env", "auth.json", "public/hot"} & names)
         assert not any(name.startswith((".git/", "tests/", "node_modules/", "storage/logs/laravel")) for name in names)
         assert {"vendor/autoload.php", "public/build/manifest.json", "public/.htaccess"} <= names
-        archive.extractall(source)
+        if PREVIOUS_ZIP:
+            with zipfile.ZipFile(PREVIOUS_ZIP) as baseline:
+                baseline.extractall(source)
+        else:
+            archive.extractall(source)
         router = folder / "https-test-router.php"
         router.write_text("""<?php
 $_SERVER['HTTPS'] = 'on';
@@ -128,19 +135,19 @@ require getcwd().'/public/index.php';
             installer.request("/install", {"setup_secret": "wrong"}, expected=404)
             fields = {
                 "setup_secret": SECRET, "url": CANONICAL, "driver": "mariadb", "host": "127.0.0.1",
-                "port": DB_PORT, "database": "supportdesk_install", "username": "supportdesk", "db_password": "ci-only",
+                "port": DB_PORT, "database": SOURCE_DATABASE, "username": "supportdesk", "db_password": "ci-only",
                 "name": "Example Owner", "email": "owner@example.test", "workspace": "Example Support", "slug": "example",
                 "password": PASSWORD, "step": "preflight",
             }
             _, page = installer.request("/install", dict(fields, db_password="wrong"), expected=422)
             assert not (source / ".env").exists()
-            mariadb("mariadb", "-uroot", "-pci-root", "supportdesk_install", "-e",
+            mariadb("mariadb", "-uroot", "-pci-root", SOURCE_DATABASE, "-e",
                     "CREATE TABLE unrelated_data (id INT); INSERT INTO unrelated_data VALUES (1);")
             installer.request("/install", fields, expected=422)
-            unchanged = mariadb("mariadb", "-uroot", "-pci-root", "-NB", "supportdesk_install", "-e",
+            unchanged = mariadb("mariadb", "-uroot", "-pci-root", "-NB", SOURCE_DATABASE, "-e",
                                 "SELECT COUNT(*) FROM unrelated_data;", capture_output=True).stdout
             assert unchanged.strip() == b"1"
-            mariadb("mariadb", "-uroot", "-pci-root", "supportdesk_install", "-e", "DROP TABLE unrelated_data;")
+            mariadb("mariadb", "-uroot", "-pci-root", SOURCE_DATABASE, "-e", "DROP TABLE unrelated_data;")
             _, page = installer.request("/install", fields)
             assert b"Preflight passed" in page and not (source / ".env").exists(), page[:500]
             _, page = installer.request("/install", dict(fields, step="install"))
@@ -154,7 +161,7 @@ require getcwd().'/public/index.php';
             with env_path.open("a") as env:
                 env.write(f'SUPPORTDESK_CLAMAV_BINARY="{scanner}"\n')
             # Mail verification itself is covered in PortalTest. Mark the disposable owner verified.
-            mariadb("mariadb", "-uroot", "-pci-root", "supportdesk_install", "-e",
+            mariadb("mariadb", "-uroot", "-pci-root", SOURCE_DATABASE, "-e",
                     "UPDATE users SET email_verified_at = CURRENT_TIMESTAMP;")
             owner = login("owner@example.test")
             _, page = owner.request("/portal/example/tickets/new")
@@ -175,12 +182,13 @@ require getcwd().'/public/index.php';
         archive.extractall(restore)
         shutil.copy2(source / ".env", restore / ".env")
         restore_env = restore / ".env"
-        restore_env.write_text(restore_env.read_text().replace("supportdesk_install", "supportdesk_restore"))
+        restore_env.write_text(restore_env.read_text().replace(SOURCE_DATABASE, RESTORE_DATABASE))
         shutil.copytree(source / "storage/app/private", restore / "storage/app/private", dirs_exist_ok=True)
-        dump = mariadb("mariadb-dump", "-uroot", "-pci-root", "supportdesk_install", capture_output=True).stdout
-        mariadb("mariadb", "-uroot", "-pci-root", "supportdesk_restore", input=dump)
+        dump = mariadb("mariadb-dump", "-uroot", "-pci-root", SOURCE_DATABASE, capture_output=True).stdout
+        mariadb("mariadb", "-uroot", "-pci-root", RESTORE_DATABASE, input=dump)
 
         started = time.monotonic()
+        subprocess.run(["php", "artisan", "migrate", "--force"], cwd=restore, check=True)
         process = boot(restore, router)
         try:
             owner = login("owner@example.test")
@@ -195,7 +203,27 @@ require getcwd().'/public/index.php';
             _, urgent_queue = owner.request("/w/example/tickets?priority=urgent")
             assert b"Restore this ticket" in urgent_queue
             assert b"No pending or failed delivery" in owner.request("/w/example/settings/deliveries")[1]
-            print(f"Verified exact release ZIP, restored sign-in and private file in {time.monotonic() - started:.1f}s.")
+            assert b"First-response deadline" not in owner.request("/w/example/tickets/1")[1]
+            _, sla_settings = owner.request("/w/example/settings/first-response")
+            owner.request("/w/example/settings/first-response/1", {
+                "_token": token(sla_settings), "_method": "PATCH", "opening_priority": "high", "hours[high]": "1",
+            }, expected=303)
+            _, opening_form = owner.request("/portal/example/tickets/new")
+            owner.request("/portal/example/tickets", {
+                "_token": token(opening_form), "department_id": "1", "subject": "New tracked request",
+                "body": "Track the first response.", "request_key": "4ea06c7b-d7b6-4ee0-a2ae-a6b5083bcbdf",
+            }, expected=303)
+            _, due_queue = owner.request("/w/example/tickets?sla=due_soon&sort=deadline")
+            assert b"New tracked request" in due_queue and b"Restore this ticket" not in due_queue
+            _, tracked_ticket = owner.request("/w/example/tickets/2")
+            assert b"First-response deadline" in tracked_ticket
+            owner.request("/w/example/tickets/2/replies", {
+                "_token": token(tracked_ticket), "request_key": "a1135af1-a603-4512-9cf5-098e03bd664d",
+                "body": "Thanks for opening the request.", "confirm_public": "1",
+            }, expected=303)
+            assert b"Answered on time" in owner.request("/w/example/tickets/2")[1]
+            operation = "upgrade from v0.2.0" if PREVIOUS_ZIP else "fresh ZIP install and restore"
+            print(f"Verified {operation}, preserved sign-in and private file, and tracked a new deadline in {time.monotonic() - started:.1f}s.")
         finally:
             process.terminate()
             process.wait(timeout=5)

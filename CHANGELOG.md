@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.0
+
+- Set first-response targets from 1 to 720 elapsed hours for each priority and department.
+- Use Due soon, Overdue and earliest-deadline queue controls to prioritize unanswered tickets.
+- See on-time and late first replies, overdue tickets awaiting replies, and tickets ended without a reply.
+- Existing tickets remain visible after upgrading. Deadlines apply to newly opened tickets in departments with a configured target.
+
+Run the included database migration when upgrading from v0.2.0.
+
 ## v0.2.0
 
 - Search the department-scoped agent queue by subject or exact reference. Filter by Assigned to me and sort by priority or oldest opened.

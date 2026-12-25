@@ -6,6 +6,7 @@ use App\Actions\RouteTicket;
 use App\Http\Requests\RouteTicketRequest;
 use App\Models\Ticket;
 use App\Models\Workspace;
+use App\Support\FirstResponseSla;
 use App\Support\StaffAccess;
 use App\Support\TicketEvents;
 use App\Support\UploadScanner;
@@ -24,7 +25,8 @@ class AgentQueueController extends Controller
             'department' => ['nullable', 'integer', 'min:1'],
             'assignee' => ['nullable', 'regex:/^(?:me|unassigned|[1-9][0-9]{0,17})$/D'],
             'q' => ['nullable', 'string', 'max:120'],
-            'sort' => ['nullable', Rule::in(['recent', 'oldest', 'priority'])],
+            'sort' => ['nullable', Rule::in(['recent', 'oldest', 'priority', 'deadline'])],
+            'sla' => ['nullable', Rule::in(array_keys(FirstResponseSla::FILTERS))],
             'priority' => ['nullable', Rule::in(array_keys(Ticket::PRIORITIES))],
             'state' => ['nullable', Rule::in(array_keys(Ticket::STATES))],
         ]);
@@ -42,6 +44,11 @@ class AgentQueueController extends Controller
                 ->orWhereRaw("LOWER(subject) LIKE LOWER(?) ESCAPE '!'", [$pattern]));
         }
 
+        $asOf = now()->startOfSecond();
+        if (filled($filters['sla'] ?? null)) {
+            FirstResponseSla::filter($queue->getQuery(), $filters['sla'], $asOf);
+        }
+
         $assignee = $filters['assignee'] ?? null;
         $tickets = (clone $queue)
             ->when($assignee === 'unassigned', fn ($query) => $query->whereNull('assignee_id'))
@@ -54,6 +61,8 @@ class AgentQueueController extends Controller
         match ($filters['sort'] ?? 'recent') {
             'priority' => $tickets->orderByRaw("CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END")
                 ->orderByDesc('last_activity_at')->orderByDesc('id'),
+            'deadline' => $tickets->orderByRaw('CASE WHEN first_reply_at IS NULL AND first_reply_due_at IS NOT NULL AND state IN (?, ?) THEN 0 ELSE 1 END', FirstResponseSla::ACTIVE_STATES)
+                ->orderBy('first_reply_due_at')->orderBy('id'),
             'oldest' => $tickets->orderBy('created_at')->orderBy('id'),
             default => $tickets->orderByDesc('last_activity_at')->orderByDesc('id'),
         };
@@ -69,6 +78,8 @@ class AgentQueueController extends Controller
             'departments' => $access->departments()->orderBy('name')->get(['id', 'name']),
             'agents' => $access->agents()->orderBy('name')->get(['id', 'name']),
             'states' => Ticket::STATES,
+            'slaFilters' => FirstResponseSla::FILTERS,
+            'asOf' => $asOf,
             'priorities' => Ticket::PRIORITIES,
         ]);
     }
@@ -95,6 +106,7 @@ class AgentQueueController extends Controller
             'agents' => $access->canRoute
                 ? $access->agents($ticket->department_id)->orderBy('name')->get(['id', 'name'])
                 : [],
+            'asOf' => now()->startOfSecond(),
             'stateLabel' => Ticket::STATES[$ticket->state],
             'priorityLabel' => Ticket::PRIORITIES[$ticket->priority],
         ]);

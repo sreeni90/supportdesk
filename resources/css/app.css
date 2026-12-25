@@ -127,3 +127,14 @@ h1 + p, .empty-state h2 + p { margin-top: .6rem; color: var(--muted); }
 .delivery-row { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 1rem; }
 .delivery-row > div { flex: 1 1 14rem; min-width: 0; }
 .delivery-row .ticket-reference { color: var(--brand); }
+
+.ticket-statuses { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.sla-badge { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .25rem .45rem; font-size: .85rem; color: var(--muted); }
+.sla-badge > span { font-weight: 700; }
+.sla-overdue { color: var(--danger); }
+.sla-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 1rem; }
+.sla-metrics dt { font-size: .85rem; color: var(--muted); }
+.sla-metrics dd { font-weight: 750; font-size: 1.25rem; }
+.sla-department { margin-top: 1rem; }
+.sla-department .sla-metrics { margin-block: .75rem; }
+.sla-department .filter-fields { width: 100%; }

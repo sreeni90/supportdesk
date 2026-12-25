@@ -21,6 +21,7 @@
                 <select id="sort" name="sort">
                     <option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>Latest activity</option>
                     <option value="priority" @selected(($filters['sort'] ?? null) === 'priority')>Highest priority</option>
+                    <option value="deadline" @selected(($filters['sort'] ?? null) === 'deadline')>Earliest reply deadline</option>
                     <option value="oldest" @selected(($filters['sort'] ?? null) === 'oldest')>Oldest opened</option>
                 </select>
             </div>
@@ -64,6 +65,15 @@
                     @endforeach
                 </select>
             </div>
+            <div class="field">
+                <label for="sla">First-response SLA</label>
+                <select id="sla" name="sla">
+                    <option value="">All deadlines</option>
+                    @foreach ($slaFilters as $value => $label)
+                        <option value="{{ $value }}" @selected(($filters['sla'] ?? null) === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
         </div>
         <div class="actions">
             <button class="button" type="submit">Apply filters</button>
@@ -93,7 +103,10 @@
                             <span class="ticket-reference">{{ $ticket->reference }}</span>
                             <p class="queue-meta">{{ $ticket->department->name }} · {{ $ticket->assignee?->name ?? 'Unassigned' }} · {{ $priorities[$ticket->priority] }} priority</p>
                         </div>
-                        <span class="status status-{{ $ticket->state }}">{{ $states[$ticket->state] }}</span>
+                        <div class="ticket-statuses">
+                            <span class="status status-{{ $ticket->state }}">{{ $states[$ticket->state] }}</span>
+                            <x-first-response :ticket="$ticket" :as-of="$asOf" />
+                        </div>
                     </a>
                 </li>
             @endforeach

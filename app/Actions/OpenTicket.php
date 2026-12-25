@@ -34,11 +34,18 @@ class OpenTicket
                 throw ValidationException::withMessages(['department_id' => 'Choose an available department.']);
             }
 
+            $openedAt = now()->startOfSecond();
+            $priority = $department->opening_priority;
+            $targetHours = $department->first_response_hours[$priority] ?? null;
             $ticket = $workspace->tickets()->createOrFirst($identity, [
                 'department_id' => $department->id,
                 'reference' => (string) Str::ulid(),
                 'subject' => $input['subject'],
-                'last_activity_at' => now(),
+                'priority' => $priority,
+                'created_at' => $openedAt,
+                'last_activity_at' => $openedAt,
+                'first_reply_due_at' => $targetHours === null ? null : $openedAt->copy()->addHours($targetHours),
+                'sla_department_id' => $targetHours === null ? null : $department->id,
             ]);
 
             if ($ticket->wasRecentlyCreated) {

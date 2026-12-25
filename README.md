@@ -1,6 +1,6 @@
 # SupportDesk
 
-SupportDesk is a self-hosted help desk with a private customer portal, department queues, and staff-only notes. A customer can open a ticket and follow the conversation. Agents can search and prioritize the queue, and managers can review and retry pending reply email.
+SupportDesk is a self-hosted help desk with a private customer portal, department queues, and staff-only notes. A customer can open a ticket and follow the conversation. Agents can search and prioritize the queue, and managers can review and retry pending reply email and set [first-response targets](docs/FIRST-RESPONSE.md).
 
 Download the install ZIP and its SHA-256 checksum from [Releases](https://github.com/sreeni90/supportdesk/releases). Follow the [installation guide](docs/INSTALL.md), [upgrade and restore guide](docs/UPGRADE.md), and [release checks](docs/RELEASE-CHECKS.md).
 

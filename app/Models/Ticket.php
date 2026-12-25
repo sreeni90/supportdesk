@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['department_id', 'customer_id', 'reference', 'opening_key', 'subject', 'last_activity_at'])]
+#[Fillable(['department_id', 'customer_id', 'reference', 'opening_key', 'subject', 'last_activity_at', 'created_at', 'priority', 'first_reply_due_at', 'sla_department_id'])]
 class Ticket extends Model
 {
     public const STATES = [
@@ -39,6 +39,7 @@ class Ticket extends Model
         return [
             'last_activity_at' => 'datetime',
             'first_reply_at' => 'datetime',
+            'first_reply_due_at' => 'datetime',
             'department_id' => 'integer',
             'assignee_id' => 'integer',
             'routing_version' => 'integer',

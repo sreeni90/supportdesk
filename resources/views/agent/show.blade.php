@@ -41,6 +41,9 @@
                     <div><dt>Department</dt><dd>{{ $ticket->department->name }}</dd></div>
                     <div><dt>Assignee</dt><dd>{{ $ticket->assignee?->name ?? 'Unassigned' }}</dd></div>
                     <div><dt>Priority</dt><dd>{{ $priorityLabel }}</dd></div>
+                    @if ($ticket->first_reply_due_at)
+                        <div><dt>First-response deadline</dt><dd><x-first-response :ticket="$ticket" :as-of="$asOf" /></dd></div>
+                    @endif
                 </dl>
 
                 <form class="form" method="post" action="{{ route('agent.priority', [$workspace->slug, $ticket->id]) }}">

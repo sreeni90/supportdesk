@@ -105,6 +105,19 @@ jobs:
           docker exec "$DB_CONTAINER" mariadb -uroot -pci-root -e "CREATE DATABASE supportdesk_restore; GRANT ALL ON supportdesk_restore.* TO 'supportdesk'@'%';"
           (cd dist && sha256sum -c ./*.sha256)
           RELEASE_ZIP="$(realpath dist/*-install.zip)" python3 scripts/smoke-release.py
+      - name: Verify upgrade from v0.2.0
+        env:
+          DB_CONTAINER: ${{ job.services.database.id }}
+          DB_PORT: ${{ job.services.database.ports[3306] }}
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_DATABASE: supportdesk_upgrade_source
+          RESTORE_DATABASE: supportdesk_upgrade_target
+        run: |
+          baseline="$RUNNER_TEMP/supportdesk-v020"
+          gh release download v0.2.0 --repo "$GITHUB_REPOSITORY" --dir "$baseline" --pattern 'supportdesk-v0.2.0-install.zip*'
+          (cd "$baseline" && sha256sum -c supportdesk-v0.2.0-install.zip.sha256)
+          docker exec "$DB_CONTAINER" mariadb -uroot -pci-root -e "CREATE DATABASE supportdesk_upgrade_source; CREATE DATABASE supportdesk_upgrade_target; GRANT ALL ON supportdesk_upgrade_source.* TO 'supportdesk'@'%'; GRANT ALL ON supportdesk_upgrade_target.* TO 'supportdesk'@'%';"
+          RELEASE_ZIP="$(realpath dist/*-install.zip)" PREVIOUS_RELEASE_ZIP="$baseline/supportdesk-v0.2.0-install.zip" python3 scripts/smoke-release.py
       - uses: actions/upload-artifact@v4
         with:
           name: supportdesk-release

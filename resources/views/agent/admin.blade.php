@@ -3,6 +3,7 @@
     <div class="page-heading"><div><p class="eyebrow">{{ $ws->name }}</p><h1>Workspace settings</h1></div></div>
 
     <div class="actions">
+        <a class="quiet-button" href="{{ route('agent.sla.index', $ws->slug) }}">First-response SLAs</a>
         @if ((int) $ws->owner_user_id === auth()->id())
             <a class="quiet-button" href="{{ route('workspace.members', $ws->slug) }}">Manage members</a>
         @endif
